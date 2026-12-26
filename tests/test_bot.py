@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import daily_crossover
 import mt5_bot
 from backtest import Settings, run
 from make_sample_data import build
@@ -134,3 +135,19 @@ def test_other_trades_are_left_alone():
     m = FakeMT5([FLAT, bar(1.30, 1.3005, 1.2995, 1.2999)], [NS(magic=0, type=0, ticket=1, volume=1.0)])
     mt5_bot.step(m, send=True)
     assert m.sent == []
+
+
+def test_daily_crossover_buys_rising_prices_and_sells_falling_ones():
+    days = pd.date_range("2020-01-01", periods=600, freq="D")
+    up = pd.Series(range(600)) * 0.001 + 1.0
+    for close, side in ((up, 1), (up[::-1].reset_index(drop=True), -1)):
+        returns, held = daily_crossover.run(pd.DataFrame({"time": days, "open": close, "close": close}))
+        assert (held == side).all() and returns.iloc[1:].gt(0).all()
+
+
+def test_daily_crossover_uses_no_future_prices():
+    p = build(1200)[["open", "close"]].assign(time=pd.date_range("2020-01-01", periods=1200, freq="D"))
+    changed = p.copy()
+    changed.loc[900:, ["open", "close"]] *= 1.2
+    a, b = daily_crossover.run(p)[0], daily_crossover.run(changed)[0]
+    pd.testing.assert_series_equal(a[a.index < p.time[899]], b[b.index < p.time[899]])

@@ -18,6 +18,16 @@ def signal(last, previous):
     return 0
 
 
+def averages(closes, fast=20, slow=50):
+    """Fast and slow exponential moving averages. Each value uses that candle and earlier ones only."""
+    return closes.ewm(span=fast, adjust=False).mean(), closes.ewm(span=slow, adjust=False).mean()
+
+
+def trend(fast, slow):
+    """1 if the fast average is above the slow one (rising), -1 if below, 0 if equal."""
+    return int(fast > slow) - int(fast < slow)
+
+
 def should_exit(position, last, previous):
     """Leave a trade as soon as one candle closes against it."""
     return (position == 1 and last["close"] < previous["close"]) or (

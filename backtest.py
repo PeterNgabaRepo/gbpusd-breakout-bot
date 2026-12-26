@@ -14,7 +14,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from strategy import DOLLARS_PER_POINT_PER_LOT, POINT, lot_size, should_exit, signal, stop_and_target
+from strategy import DOLLARS_PER_POINT_PER_LOT, POINT, averages, lot_size, should_exit, signal, stop_and_target, trend
 
 
 @dataclass
@@ -26,6 +26,7 @@ class Settings:
     reward_ratio: float = 3.0
     min_spread: float = 0.0        # use at least this many points, whatever the file says
     charge_spread: bool = True
+    rules: str = "breakout"        # "breakout", "breakout + trend" or "crossover"
 
 
 def load(path):
@@ -37,6 +38,7 @@ def run(prices, settings=None):
     """Return (trades, balance after each candle)."""
     s = settings or Settings()
     rows = prices.to_dict("records")
+    direction = [trend(f, w) for f, w in zip(*averages(prices["close"]))]
     balance, position = s.balance, 0
     entry = stop = target = lots = 0.0
     entry_time = None
@@ -54,10 +56,17 @@ def run(prices, settings=None):
     for i in range(2, len(rows)):
         now, last, previous = rows[i], rows[i - 1], rows[i - 2]
         spread = max(now["spread"], s.min_spread) * POINT if s.charge_spread else 0.0
-        want = signal(last, previous)
+        if s.rules == "crossover":              # always on the side of the trend, once 50 candles have passed
+            want = direction[i - 1] if i > 50 else 0
+            leave = False
+        else:
+            want = signal(last, previous)
+            leave = position and (want == -position or should_exit(position, last, previous))
+            if s.rules == "breakout + trend" and want != direction[i - 1]:
+                want = 0                        # skip breakouts that go against the trend
 
         # 1. At the open, act on the candle that just finished.
-        if position and (want == -position or should_exit(position, last, previous)):
+        if position and (leave or want == -position):
             close(now["open"] + (spread if position == -1 else 0), now["time"], "rule")
         if not position and want:
             lots = s.fixed_lots or lot_size(balance, s.risk_percent, s.stop_points)
@@ -108,10 +117,12 @@ def main():
     a = p.parse_args()
     prices = load(a.data)
     results = {}
-    for name, s in {"No trading cost": Settings(charge_spread=False),
-                    "With the spread": Settings(min_spread=a.min_spread)}.items():
-        trades, curve = run(prices, s)
-        results[name] = summarize(trades, curve, s.balance)
+    for rules in ("breakout", "breakout + trend", "crossover"):
+        for cost, charge in (("no cost", False), ("with spread", True)):
+            s = Settings(balance=1_000_000, fixed_lots=0.1, charge_spread=charge, min_spread=a.min_spread, rules=rules)
+            trades, curve = run(prices, s)
+            row = summarize(trades, curve, s.balance)
+            results[f"{rules}, {cost}"] = {k: row[k] for k in ("trades", "win_rate_%", "avg_points")}
     print(f"{prices.time.iloc[0]} to {prices.time.iloc[-1]}, {len(prices):,} candles")
     print(pd.DataFrame(results).T.to_string())
 

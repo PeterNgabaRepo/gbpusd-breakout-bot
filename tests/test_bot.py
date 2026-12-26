@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import mt5_bot
 from backtest import Settings, run
 from make_sample_data import build
-from strategy import lot_size, should_exit, signal, stop_and_target
+from strategy import averages, lot_size, should_exit, signal, stop_and_target, trend
 
 
 def bar(o, h, l, c):
@@ -59,13 +59,23 @@ def test_buys_and_sells_each_pay_the_spread_once():
         assert trades.points[0] == -10
 
 
-def test_the_future_does_not_change_past_trades():
+@pytest.mark.parametrize("rules", ["breakout", "breakout + trend", "crossover"])
+def test_the_future_does_not_change_past_trades(rules):
     p = build(1500)
     changed = p.copy()
     changed.loc[1000:, ["open", "high", "low", "close"]] += 0.05
-    a, b = run(p)[0], run(changed)[0]
+    a, b = run(p, Settings(rules=rules))[0], run(changed, Settings(rules=rules))[0]
     cut = p.time[999]
     pd.testing.assert_frame_equal(a[a.exit_time < cut], b[b.exit_time < cut])
+
+
+def test_trend_filter_only_trades_with_the_trend():
+    p = build(3000)
+    trades, _ = run(p, Settings(rules="breakout + trend"))
+    fast, slow = averages(p["close"])
+    known = {t: trend(f, s) for t, f, s in zip(p.time.shift(-1), fast, slow)}   # known when the next candle opens
+    assert len(trades) > 50
+    assert all(known[t] == (1 if side == "buy" else -1) for t, side in zip(trades.entry_time, trades.side))
 
 
 def test_profits_add_up_to_the_balance():

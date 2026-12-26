@@ -15,8 +15,11 @@
 
 **How I know the backtest is right.** Two separate calculations agree with it: holding for one candle after each signal loses 2.5 points, and using only the rule exits loses 4.2. A test changes the later prices and checks that earlier trades stay the same.
 
+**The moving averages.** They are exponential, so recent candles count more. Each value uses only that candle and earlier ones. The crossover is also called a golden cross (up) or death cross (down).
+
 **Questions to expect**
 
+- *Why GBP/USD?* It is busy and cheap to trade, moves enough each day to reach the stop or the target, and is priced in dollars, which keeps position sizing simple.
 - *Why publish a losing strategy?* The test did its job. Finding this out on old prices is free.
-- *What would you try next?* Longer candles, where the spread matters less, or a trend filter. Pick it on the early years and check it once on the later ones.
+- *What would you try next?* The obvious fix, a moving average trend filter, is already tested and did not help. Next would be a rule for falling back after a breakout, picked on the early years and checked once on the later ones.
 - *Why not just reverse it?* Before costs that gains about 4 points a trade. The average spread in the file is also about 4 points.

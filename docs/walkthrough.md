@@ -19,7 +19,9 @@
 
 **Questions to expect**
 
-- *Why GBP/USD?* It is busy and cheap to trade, moves enough each day to reach the stop or the target, and is priced in dollars, which keeps position sizing simple.
+- *Why GBP/USD?* My plan was to trade the hours when London and New York are both open, and it is one of the main pairs then. It is also busy and cheap to trade, moves enough each day to reach the stop or the target, and is priced in dollars, which keeps position sizing simple.
+- *What about the golden cross?* On 31 years of daily prices the 50/200-day rule crossed only 47 times and roughly broke even. With so few trades, no one could prove it works or fails from this pair alone.
+- *What went wrong in the first version?* It had a stop loss but no profit target, so every trade that closed was a loss. 84 out of 84.
 - *Why publish a losing strategy?* The test did its job. Finding this out on old prices is free.
 - *What would you try next?* The obvious fix, a moving average trend filter, is already tested and did not help. Next would be a rule for falling back after a breakout, picked on the early years and checked once on the later ones.
 - *Why not just reverse it?* Before costs that gains about 4 points a trade. The average spread in the file is also about 4 points.
